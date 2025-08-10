@@ -1,8 +1,7 @@
 const mongoose = require('mongoose');
-require('dotenv').config();
 
 // MongoDB Connection - use environment variable first, then fallback
-const MONGODB_URI = 'mongodb+srv://Tanmay:fD6jYSLNiwFYYIOU@tony.64yzhp1.mongodb.net/whatsapp?retryWrites=true&w=majority';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://Tanmay:fD6jYSLNiwFYYIOU@tony.64yzhp1.mongodb.net/whatsapp?retryWrites=true&w=majority';
 
 const connectDB = async () => {
   try {
