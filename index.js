@@ -5,40 +5,14 @@ const socketIo = require('socket.io');
 const path = require('path');
 const connectDB = require('./db');
 
-// Import routes
-const conversationRoutes = require('./routes/conversations');
-const webhookRoutes = require('./routes/webhook');
-const messageRoutes = require('./routes/messages');
-
 const app = express();
 const server = http.createServer(app);
 
-// Enhanced CORS configuration for production
+// Enhanced CORS configuration
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (mobile apps, curl, postman, etc.)
     if (!origin) return callback(null, true);
-    
-    // Add your Vercel frontend URL here
-    const allowedOrigins = [
-      'https://whatsclone-k6yvp7c8r-patiltanmay108-gmailcoms-projects.vercel.app/', // Replace with your actual Vercel URL
-      'http://localhost:3000',
-      'http://localhost:8080',
-      'http://127.0.0.1:3000',
-      'http://127.0.0.1:8080'
-    ];
-    
-    // In development, allow all origins
-    if (process.env.NODE_ENV !== 'production') {
-      return callback(null, true);
-    }
-    
-    // In production, check allowed origins
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      return callback(null, true);
-    } else {
-      return callback(new Error('Not allowed by CORS'));
-    }
+    return callback(null, true);
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD'],
   allowedHeaders: [
@@ -55,18 +29,11 @@ const corsOptions = {
   preflightContinue: false
 };
 
-// Apply CORS middleware first
 app.use(cors(corsOptions));
-
-// Handle all preflight requests
 app.options('*', cors(corsOptions));
 
-// Additional CORS headers middleware
 app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (corsOptions.origin(origin, (err, allowed) => allowed)) {
-    res.header('Access-Control-Allow-Origin', origin || '*');
-  }
+  res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.header('Access-Control-Allow-Credentials', 'true');
   res.header('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS,HEAD');
   res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,Origin,X-Requested-With,Accept,X-CSRF-Token,X-Api-Version');
@@ -78,12 +45,9 @@ app.use((req, res, next) => {
   }
 });
 
-// Socket.IO with proper CORS
 const io = socketIo(server, {
   cors: {
-    origin: process.env.NODE_ENV === 'production' 
-      ? ['https://your-frontend-app.vercel.app'] // Replace with your actual Vercel URL
-      : true,
+    origin: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
@@ -111,7 +75,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Health check endpoint
+// Health check endpoint - should come before other routes
 app.get('/health', (req, res) => {
   res.status(200).json({ 
     status: 'OK', 
@@ -121,7 +85,7 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Test endpoint
+// Test endpoint to verify API is working
 app.get('/api/test', (req, res) => {
   res.status(200).json({
     message: 'API is working',
@@ -149,17 +113,39 @@ io.on('connection', (socket) => {
   });
 });
 
-// API Routes
-app.use('/api/conversations', conversationRoutes);
-app.use('/webhook', webhookRoutes);
-app.use('/api/messages', messageRoutes);
+// Try to load routes with error handling
+try {
+  console.log('Loading conversation routes...');
+  const conversationRoutes = require('./routes/conversations');
+  app.use('/api/conversations', conversationRoutes);
+  console.log('✅ Conversation routes loaded');
+} catch (error) {
+  console.error('❌ Error loading conversation routes:', error.message);
+}
+
+try {
+  console.log('Loading webhook routes...');
+  const webhookRoutes = require('./routes/webhook');
+  app.use('/webhook', webhookRoutes);
+  console.log('✅ Webhook routes loaded');
+} catch (error) {
+  console.error('❌ Error loading webhook routes:', error.message);
+}
+
+try {
+  console.log('Loading message routes...');
+  const messageRoutes = require('./routes/messages');
+  app.use('/api/messages', messageRoutes);
+  console.log('✅ Message routes loaded');
+} catch (error) {
+  console.error('❌ Error loading message routes:', error.message);
+}
 
 // Serve the frontend (if needed)
 app.get('/', (req, res) => {
   res.json({
     message: 'WhatsApp Clone API',
     status: 'running',
-    environment: process.env.NODE_ENV || 'development',
     endpoints: [
       '/health',
       '/api/test',
@@ -198,7 +184,6 @@ app.use((error, req, res, next) => {
 
 const PORT = process.env.PORT || 3000;
 
-// Always listen on the server for Render
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
